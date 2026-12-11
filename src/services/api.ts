@@ -32,7 +32,6 @@ async function refreshAccessToken(): Promise<string> {
   if (!refreshToken) {
     throw new Error('No refresh token');
   }
-  // Эндпоинт защищён @Auth(), поэтому нужен и старый (пусть просроченный) accessToken
   const response = await axios.post(
     `${API_URL}/api/auth/login/access-token`,
     { refreshToken },
