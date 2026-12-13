@@ -1,9 +1,18 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Order } from '../types/api.types';
 import { openInMaps } from '../utils/openInMaps';
 import { showPhoneActions } from '../utils/phoneActions';
 import { getOrderAmounts } from '../utils/orderAmounts';
+
+function positionsLabel(count: number): string {
+  const mod100 = Math.abs(count) % 100;
+  const mod10 = mod100 % 10;
+  if (mod100 > 10 && mod100 < 20) return `${count} позиций`;
+  if (mod10 === 1) return `${count} позиция`;
+  if (mod10 >= 2 && mod10 <= 4) return `${count} позиции`;
+  return `${count} позиций`;
+}
 
 type Props = {
   order: Order;
@@ -18,7 +27,10 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
   const destinationAddress = order.destinationAddress?.trim() || null;
   const hasPickupCoords = order.deliveryLat != null && order.deliveryLng != null;
   const hasDestCoords = order.destinationLat != null && order.destinationLng != null;
-  const restaurantNames = (order.restaurants ?? []).map((r) => r.name).filter(Boolean);
+  const restaurants = (order.restaurants ?? []).filter((r) => r.name);
+  const [expandedRestaurantId, setExpandedRestaurantId] = useState<string | null>(null);
+  const [itemsExpanded, setItemsExpanded] = useState(false);
+  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
   const amounts = getOrderAmounts(order);
 
   return (
@@ -34,10 +46,61 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
         {headerRight}
       </View>
 
-      {!isTaxi && restaurantNames.length > 0 && (
+      {!isTaxi && restaurants.length > 0 && (
         <View style={styles.restaurantBlock}>
           <Text style={styles.restaurantLabel}>Забрать в ресторане</Text>
-          <Text style={styles.restaurantName}>🍽️ {restaurantNames.join(', ')}</Text>
+          {restaurants.map((restaurant) => {
+            const expanded = expandedRestaurantId === restaurant.id;
+            const address = restaurant.address?.trim();
+            const hasCoords = restaurant.lat != null && restaurant.lng != null;
+            return (
+              <View key={restaurant.id} style={styles.restaurantItem}>
+                <View style={styles.restaurantNameRow}>
+                  <TouchableOpacity
+                    style={styles.restaurantNameButton}
+                    onPress={() => setExpandedRestaurantId(expanded ? null : restaurant.id)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ресторан ${restaurant.name}, показать контакты`}
+                  >
+                    <Text style={styles.restaurantName}>
+                      🍽️ {restaurant.name} {expanded ? '▲' : '▼'}
+                    </Text>
+                  </TouchableOpacity>
+                  {hasCoords && (
+                    <TouchableOpacity
+                      style={styles.restaurantMapButton}
+                      onPress={() => openInMaps(restaurant.lat!, restaurant.lng!, restaurant.name)}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Ресторан ${restaurant.name} на карте`}
+                    >
+                      <Text style={styles.restaurantMapIcon}>📍</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                {expanded && (
+                  <View style={styles.restaurantDetails}>
+                    {restaurant.phone ? (
+                      <TouchableOpacity
+                        onPress={() => showPhoneActions(restaurant.phone!)}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Телефон ресторана ${restaurant.phone}`}
+                      >
+                        <Text style={styles.restaurantPhone}>📞 {restaurant.phone}</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <Text style={styles.restaurantMissing}>Телефон не указан</Text>
+                    )}
+                    <Text style={address ? styles.restaurantAddress : styles.restaurantMissing}>
+                      📍 {address || 'Адрес не указан'}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            );
+          })}
         </View>
       )}
 
@@ -97,14 +160,26 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
 
       {!isTaxi && order.items.length > 0 ? (
         <View style={styles.items}>
-          {order.items.map((orderItem) => (
-            <View key={orderItem.id} style={styles.itemRow}>
-              <Text style={styles.itemName} numberOfLines={1}>
-                {orderItem.productName}
-              </Text>
-              <Text style={styles.itemQty}>×{orderItem.quantity}</Text>
-            </View>
-          ))}
+          <TouchableOpacity
+            onPress={() => setItemsExpanded((open) => !open)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Состав заказа"
+          >
+            <Text style={styles.itemsToggle}>
+              Состав · {positionsLabel(order.items.length)}
+              {itemCount !== order.items.length ? ` · ${itemCount} шт.` : ''} {itemsExpanded ? '▲' : '▼'}
+            </Text>
+          </TouchableOpacity>
+          {itemsExpanded &&
+            order.items.map((orderItem) => (
+              <View key={orderItem.id} style={styles.itemRow}>
+                <Text style={styles.itemName} numberOfLines={1}>
+                  {orderItem.productName}
+                </Text>
+                <Text style={styles.itemQty}>×{orderItem.quantity}</Text>
+              </View>
+            ))}
         </View>
       ) : null}
 
@@ -194,10 +269,49 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 6,
   },
+  restaurantItem: {
+    marginBottom: 4,
+  },
+  restaurantNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  restaurantNameButton: {
+    flex: 1,
+    paddingVertical: 4,
+  },
   restaurantName: {
     fontSize: 18,
     fontWeight: '700',
     color: '#1e293b',
+  },
+  restaurantMapButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  restaurantMapIcon: {
+    fontSize: 22,
+  },
+  restaurantDetails: {
+    marginTop: 8,
+    gap: 6,
+  },
+  restaurantPhone: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2563eb',
+    textDecorationLine: 'underline',
+  },
+  restaurantAddress: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: '#334155',
+  },
+  restaurantMissing: {
+    fontSize: 14,
+    color: '#94a3b8',
   },
   clientBlock: {
     backgroundColor: '#f0f7ff',
@@ -272,6 +386,12 @@ const styles = StyleSheet.create({
     borderTopColor: '#f0f0f0',
     paddingTop: 10,
     marginBottom: 8,
+  },
+  itemsToggle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 6,
   },
   itemRow: {
     flexDirection: 'row',

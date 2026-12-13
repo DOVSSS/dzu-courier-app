@@ -10,7 +10,9 @@ export const getCourierBoard = async (): Promise<{ available: Order[]; active: O
       (o) => !o.courierId && (o.status === 'PENDING' || o.status === 'ACCEPTED' || o.status === 'READY'),
     ),
     active: orders.filter(
-      (o) => !!o.courierId && (o.status === 'ACCEPTED' || o.status === 'READY' || o.status === 'DELIVERING'),
+      (o) =>
+        !!o.courierId &&
+        (o.status === 'PENDING' || o.status === 'ACCEPTED' || o.status === 'READY' || o.status === 'DELIVERING'),
     ),
   };
 };

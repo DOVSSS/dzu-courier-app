@@ -16,6 +16,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 const AT_RESTAURANT_STATUS: Record<string, { label: string; color: string }> = {
+  PENDING:  { label: '🕐 Ресторан ещё не принял', color: '#D97706' },
   ACCEPTED: { label: '👨‍🍳 Ресторан готовит', color: '#2563EB' },
   READY:    { label: '📦 Готов к выдаче',  color: '#059669' },
 };
@@ -224,7 +225,7 @@ export default function AvailableOrdersScreen() {
       renderItem={({ item, section }) => {
         if (section.key === 'active') {
           const atRestaurant = AT_RESTAURANT_STATUS[item.status];
-          const waitingForRestaurant = item.status === 'ACCEPTED';
+          const waitingForRestaurant = item.status === 'PENDING' || item.status === 'ACCEPTED';
           const busy = deliveringId === item.id;
 
           return (
@@ -273,7 +274,7 @@ export default function AvailableOrdersScreen() {
           : (STATUS_CONFIG[item.status] ?? { label: item.status, color: '#999' });
         const canTake = isTaxi
           ? item.status === 'READY'
-          : item.status === 'ACCEPTED' || item.status === 'READY';
+          : item.status === 'PENDING' || item.status === 'ACCEPTED' || item.status === 'READY';
 
         return (
           <OrderCardLayout

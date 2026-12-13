@@ -40,6 +40,10 @@ export type OrderType = 'FOOD' | 'TAXI';
 export interface OrderRestaurant {
   id: string;
   name: string;
+  phone?: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface Order {
