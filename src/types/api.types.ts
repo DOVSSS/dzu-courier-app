@@ -35,7 +35,9 @@ export interface OrderUser {
   
 }
 
-export type OrderType = 'FOOD' | 'TAXI';
+export type OrderType = 'FOOD' | 'TAXI' | 'COURIER' | 'PICKUP' | 'DINE_IN';
+
+export type CourierVehicleType = 'CAR' | 'PICKUP' | 'TRUCK';
 
 export interface OrderRestaurant {
   id: string;
@@ -61,6 +63,8 @@ export interface Order {
   destinationAddress?: string | null;
   destinationLat?: number | null;
   destinationLng?: number | null;
+  vehicleType?: CourierVehicleType | null;
+  outOfVillage?: boolean;
   comment: string | null;
   createdAt: string;
   updatedAt?: string;

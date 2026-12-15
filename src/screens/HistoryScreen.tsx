@@ -12,7 +12,7 @@ import { getDeliveredOrders } from '../services/orderService';
 import { getMyOwed } from '../services/revenueService';
 import type { Order } from '../types/api.types';
 import { OrderCardLayout } from '../components/OrderCardLayout';
-import { getOrderAmounts, isSameLocalDay } from '../utils/orderAmounts';
+import { formatOrderTotal, getOrderAmounts, isSameLocalDay } from '../utils/orderAmounts';
 
 export default function HistoryScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -126,7 +126,7 @@ export default function HistoryScreen() {
           headerRight={
             <View style={styles.headerRight}>
               <Text style={styles.date}>{formatDate(item.createdAt)}</Text>
-              <Text style={styles.total}>{item.total} ₽</Text>
+              <Text style={styles.total}>{formatOrderTotal(item)}</Text>
             </View>
           }
           footer={

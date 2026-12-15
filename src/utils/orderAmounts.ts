@@ -1,4 +1,19 @@
-import { Order } from '../types/api.types';
+import { CourierVehicleType, Order } from '../types/api.types';
+
+export const COURIER_VEHICLE_LABELS: Record<CourierVehicleType, string> = {
+  CAR: 'Легковая',
+  PICKUP: 'Пикап',
+  TRUCK: 'Бортовая',
+};
+
+/** Вызов курьера за село — цена договорная, total = 0. */
+export function isNegotiablePrice(order: Order): boolean {
+  return order.type === 'COURIER' && order.outOfVillage === true;
+}
+
+export function formatOrderTotal(order: Order): string {
+  return isNegotiablePrice(order) ? 'Договорная' : `${order.total ?? 0} ₽`;
+}
 
 export type OrderAmounts = {
   total: number;
@@ -14,7 +29,7 @@ export type OrderAmounts = {
 export function getOrderAmounts(order: Order): OrderAmounts {
   const total = order.total ?? 0;
 
-  if (order.type === 'TAXI') {
+  if (order.type === 'TAXI' || order.type === 'COURIER') {
     return { total, foodTotal: 0, deliveryFee: total, serviceFee: 0 };
   }
 

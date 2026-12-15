@@ -1,13 +1,41 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
   ActivityIndicator, Alert, Platform,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import { getCourierVehicle, setCourierVehicle } from '../services/courierService';
+import { CourierVehicleType } from '../types/api.types';
+
+const VEHICLE_OPTIONS: { type: CourierVehicleType; title: string; hint: string }[] = [
+  { type: 'CAR', title: '🚗 Легковая', hint: 'Еда, такси и курьерские вызовы на легковой' },
+  { type: 'PICKUP', title: '🛻 Пикап', hint: 'Только курьерские вызовы на пикап' },
+  { type: 'TRUCK', title: '🚚 Бортовая', hint: 'Только курьерские вызовы на бортовую' },
+];
 
 export default function ProfileScreen() {
   const { user, logout, deleteAccount } = useAuth();
   const [isDeleting, setIsDeleting] = useState(false);
+  const [vehicle, setVehicle] = useState<CourierVehicleType | null>(null);
+  const [savingVehicle, setSavingVehicle] = useState<CourierVehicleType | null>(null);
+
+  useEffect(() => {
+    getCourierVehicle()
+      .then(setVehicle)
+      .catch(() => setVehicle('CAR'));
+  }, []);
+
+  const handleSelectVehicle = async (type: CourierVehicleType) => {
+    if (type === vehicle || savingVehicle) return;
+    try {
+      setSavingVehicle(type);
+      setVehicle(await setCourierVehicle(type));
+    } catch {
+      Alert.alert('Ошибка', 'Не удалось сменить транспорт');
+    } finally {
+      setSavingVehicle(null);
+    }
+  };
 
   const performDeleteAccount = async () => {
     try {
@@ -52,6 +80,38 @@ export default function ProfileScreen() {
         {user?.email ? <Text style={styles.email}>{user.email}</Text> : null}
       </View>
 
+      <View style={styles.card}>
+        <Text style={styles.label}>Мой транспорт</Text>
+        <Text style={styles.vehicleNote}>Будут приходить заказы только для выбранной машины</Text>
+        {vehicle === null ? (
+          <ActivityIndicator color="#2c3e50" style={styles.vehicleLoader} />
+        ) : (
+          VEHICLE_OPTIONS.map(({ type, title, hint }) => {
+            const selected = vehicle === type;
+            return (
+              <TouchableOpacity
+                key={type}
+                style={[styles.vehicleOption, selected && styles.vehicleOptionSelected]}
+                onPress={() => handleSelectVehicle(type)}
+                disabled={savingVehicle !== null}
+                activeOpacity={0.8}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+              >
+                <View style={[styles.radio, selected && styles.radioSelected]}>
+                  {selected && <View style={styles.radioDot} />}
+                </View>
+                <View style={styles.vehicleTextBlock}>
+                  <Text style={[styles.vehicleTitle, selected && styles.vehicleTitleSelected]}>{title}</Text>
+                  <Text style={styles.vehicleHint}>{hint}</Text>
+                </View>
+                {savingVehicle === type && <ActivityIndicator size="small" color="#2563eb" />}
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </View>
+
       <TouchableOpacity style={styles.logoutButton} onPress={logout}>
         <Text style={styles.logoutText}>Выйти из аккаунта</Text>
       </TouchableOpacity>
@@ -77,6 +137,24 @@ const styles = StyleSheet.create({
   },
   label: { fontSize: 13, color: '#64748b', marginBottom: 4 },
   email: { fontSize: 16, fontWeight: '600', color: '#1e293b' },
+  vehicleNote: { fontSize: 13, color: '#64748b', marginBottom: 10 },
+  vehicleLoader: { marginVertical: 12 },
+  vehicleOption: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    padding: 12, borderRadius: 10, borderWidth: 1.5, borderColor: '#e2e8f0',
+    marginBottom: 8, minHeight: 56,
+  },
+  vehicleOptionSelected: { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
+  radio: {
+    width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#94a3b8',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  radioSelected: { borderColor: '#2563eb' },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#2563eb' },
+  vehicleTextBlock: { flex: 1 },
+  vehicleTitle: { fontSize: 16, fontWeight: '700', color: '#1e293b' },
+  vehicleTitleSelected: { color: '#1d4ed8' },
+  vehicleHint: { fontSize: 12, color: '#64748b', marginTop: 2 },
   logoutButton: {
     backgroundColor: '#2c3e50', padding: 14, borderRadius: 8,
     alignItems: 'center', marginBottom: 12,

@@ -3,7 +3,12 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Order } from '../types/api.types';
 import { openInMaps } from '../utils/openInMaps';
 import { showPhoneActions } from '../utils/phoneActions';
-import { getOrderAmounts } from '../utils/orderAmounts';
+import {
+  getOrderAmounts,
+  formatOrderTotal,
+  isNegotiablePrice,
+  COURIER_VEHICLE_LABELS,
+} from '../utils/orderAmounts';
 
 function positionsLabel(count: number): string {
   const mod100 = Math.abs(count) % 100;
@@ -22,7 +27,10 @@ type Props = {
 };
 
 export function OrderCardLayout({ order, showMap = false, footer, headerRight }: Props) {
-  const isTaxi = order.type === 'TAXI';
+  const isCourierCall = order.type === 'COURIER';
+  // Вызов курьера выглядит как такси: откуда/куда, без ресторана и состава
+  const isTaxi = order.type === 'TAXI' || isCourierCall;
+  const negotiable = isNegotiablePrice(order);
   const pickupAddress = order.deliveryAddress || order.user?.address || 'Адрес не указан';
   const destinationAddress = order.destinationAddress?.trim() || null;
   const hasPickupCoords = order.deliveryLat != null && order.deliveryLng != null;
@@ -34,9 +42,20 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
   const amounts = getOrderAmounts(order);
 
   return (
-    <View style={[styles.card, isTaxi && styles.cardTaxi]}>
+    <View style={[styles.card, isTaxi && styles.cardTaxi, isCourierCall && styles.cardCourier]}>
       <View style={styles.cardTopRow}>
-        {isTaxi ? (
+        {isCourierCall ? (
+          <View style={styles.courierBadges}>
+            <View style={styles.courierTypeBadge}>
+              <Text style={styles.courierTypeBadgeText}>📦 Курьерский вызов</Text>
+            </View>
+            <Text style={styles.courierMeta}>
+              {order.vehicleType ? COURIER_VEHICLE_LABELS[order.vehicleType] : 'Машина не указана'}
+              {' · '}
+              {order.outOfVillage ? 'за село' : 'по селу'}
+            </Text>
+          </View>
+        ) : isTaxi ? (
           <View style={styles.taxiTypeBadge}>
             <Text style={styles.taxiTypeBadgeText}>🚕 Такси</Text>
           </View>
@@ -123,13 +142,15 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
       )}
 
       <View style={styles.addressBlock}>
-        <Text style={styles.addressLabel}>{isTaxi ? 'Адрес подачи' : 'Адрес доставки'}</Text>
+        <Text style={styles.addressLabel}>
+          {isCourierCall ? 'Откуда забрать' : isTaxi ? 'Адрес подачи' : 'Адрес доставки'}
+        </Text>
         <Text style={styles.addressText}>{pickupAddress}</Text>
       </View>
 
       {isTaxi && destinationAddress ? (
         <View style={styles.addressBlock}>
-          <Text style={styles.addressLabel}>Адрес назначения</Text>
+          <Text style={styles.addressLabel}>{isCourierCall ? 'Куда доставить' : 'Адрес назначения'}</Text>
           <Text style={styles.addressText}>{destinationAddress}</Text>
         </View>
       ) : null}
@@ -187,20 +208,25 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
         <Text style={styles.paymentLabel}>Оплата</Text>
         <View style={styles.paymentRow}>
           <Text style={styles.paymentTotalTitle}>Взять с клиента</Text>
-          <Text style={styles.paymentTotalValue}>{amounts.total} ₽</Text>
+          <Text style={styles.paymentTotalValue}>{formatOrderTotal(order)}</Text>
         </View>
+        {negotiable && (
+          <Text style={styles.negotiableNote}>Позвоните клиенту и договоритесь о цене</Text>
+        )}
         {!isTaxi && (
           <View style={styles.paymentRow}>
             <Text style={styles.paymentTitle}>🍽️ Ресторану за еду</Text>
             <Text style={styles.paymentValue}>{amounts.foodTotal} ₽</Text>
           </View>
         )}
-        <View style={styles.paymentRow}>
-          <Text style={styles.paymentTitle}>
-            🚴 {isTaxi ? 'Ваша сумма за поездку' : 'Ваша сумма за доставку'}
-          </Text>
-          <Text style={[styles.paymentValue, styles.paymentCourier]}>{amounts.deliveryFee} ₽</Text>
-        </View>
+        {!negotiable && (
+          <View style={styles.paymentRow}>
+            <Text style={styles.paymentTitle}>
+              🚴 {isTaxi ? 'Ваша сумма за поездку' : 'Ваша сумма за доставку'}
+            </Text>
+            <Text style={[styles.paymentValue, styles.paymentCourier]}>{amounts.deliveryFee} ₽</Text>
+          </View>
+        )}
         {!isTaxi && (
           <View style={styles.paymentRow}>
             <Text style={styles.paymentTitle}>🏢 Сервисный сбор (сдать нам)</Text>
@@ -211,7 +237,7 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
 
       {order.comment ? (
         <View style={styles.commentBlock}>
-          <Text style={styles.commentLabel}>Комментарий</Text>
+          <Text style={styles.commentLabel}>{isCourierCall ? 'Что везти' : 'Комментарий'}</Text>
           <Text style={styles.commentText}>{order.comment}</Text>
         </View>
       ) : null}
@@ -253,6 +279,20 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   taxiTypeBadgeText: { fontSize: 12, fontWeight: '700', color: '#92400E' },
+  cardCourier: {
+    borderColor: '#93C5FD',
+    backgroundColor: '#EFF6FF',
+  },
+  courierBadges: { flex: 1, gap: 4, alignItems: 'flex-start' },
+  courierTypeBadge: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  courierTypeBadgeText: { fontSize: 12, fontWeight: '700', color: '#1E40AF' },
+  courierMeta: { fontSize: 14, fontWeight: '700', color: '#1E3A8A' },
+  negotiableNote: { fontSize: 13, color: '#B45309', fontWeight: '600', marginBottom: 4 },
   restaurantBlock: {
     backgroundColor: '#fff7ed',
     borderRadius: 12,

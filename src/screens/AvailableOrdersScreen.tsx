@@ -8,6 +8,7 @@ import { getCourierBoard, acceptOrder, updateOrderStatus, pickupOrder } from '..
 import { Order } from '../types/api.types';
 import { Notifications } from '../utils/notifications';
 import { OrderCardLayout } from '../components/OrderCardLayout';
+import { formatOrderTotal } from '../utils/orderAmounts';
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   PENDING:  { label: '🕐 Ожидает ресторан', color: '#D97706' },
@@ -94,7 +95,9 @@ export default function AvailableOrdersScreen() {
         'Ошибка',
         message === 'Order already taken by another courier'
           ? 'Этот заказ уже взял другой курьер'
-          : 'Не удалось взять заказ',
+          : message === 'Этот заказ для другого транспорта'
+            ? 'Этот заказ для другого транспорта. Проверьте выбор машины в профиле.'
+            : 'Не удалось взять заказ',
       );
       fetchOrders();
     } finally {
@@ -181,10 +184,10 @@ export default function AvailableOrdersScreen() {
     </View>
   );
 
-  const sections: Section[] = [
+  const sections = ([
     { key: 'active', title: 'В работе', data: active },
     { key: 'available', title: 'Новые', data: available },
-  ].filter((section) => section.data.length > 0);
+  ] as Section[]).filter((section) => section.data.length > 0);
 
   return (
     <SectionList
@@ -232,7 +235,7 @@ export default function AvailableOrdersScreen() {
             <OrderCardLayout
               order={item}
               showMap
-              headerRight={<Text style={styles.activeTotal}>{item.total} ₽</Text>}
+              headerRight={<Text style={styles.activeTotal}>{formatOrderTotal(item)}</Text>}
               footer={
                 <View>
                   {atRestaurant && (
@@ -268,11 +271,12 @@ export default function AvailableOrdersScreen() {
           );
         }
 
-        const isTaxi = item.type === 'TAXI';
-        const cfg = isTaxi && item.status === 'READY'
-          ? { label: '🚕 Ждёт курьера', color: '#D97706' }
+        const isCourierCall = item.type === 'COURIER';
+        const isDirect = item.type === 'TAXI' || isCourierCall;
+        const cfg = isDirect && item.status === 'READY'
+          ? { label: isCourierCall ? '📦 Ждёт курьера' : '🚕 Ждёт курьера', color: '#D97706' }
           : (STATUS_CONFIG[item.status] ?? { label: item.status, color: '#999' });
-        const canTake = isTaxi
+        const canTake = isDirect
           ? item.status === 'READY'
           : item.status === 'PENDING' || item.status === 'ACCEPTED' || item.status === 'READY';
 
@@ -287,7 +291,7 @@ export default function AvailableOrdersScreen() {
             }
             footer={
               <View style={styles.cardFooter}>
-                <Text style={styles.total}>{item.total} ₽</Text>
+                <Text style={styles.total}>{formatOrderTotal(item)}</Text>
                 {canTake && (
                   <TouchableOpacity
                     style={[styles.takeButton, takingId === item.id && styles.buttonDisabled]}
