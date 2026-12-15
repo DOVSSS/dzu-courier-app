@@ -1,10 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ActivityIndicator, Alert, Platform,
+  ActivityIndicator, Alert, Platform, Modal, ScrollView,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { getCourierVehicle, setCourierVehicle } from '../services/courierService';
+import {
+  getCourierVehicle,
+  setCourierVehicle,
+  getVillages,
+  getCourierVillageId,
+  setCourierVillageId,
+  Village,
+} from '../services/courierService';
 import { CourierVehicleType } from '../types/api.types';
 
 const VEHICLE_OPTIONS: { type: CourierVehicleType; title: string; hint: string }[] = [
@@ -19,11 +26,39 @@ export default function ProfileScreen() {
   const [vehicle, setVehicle] = useState<CourierVehicleType | null>(null);
   const [savingVehicle, setSavingVehicle] = useState<CourierVehicleType | null>(null);
 
+  const [villages, setVillages] = useState<Village[]>([]);
+  const [villageId, setVillageId] = useState<string | null>(null);
+  const [villageLoaded, setVillageLoaded] = useState(false);
+  const [villagePickerOpen, setVillagePickerOpen] = useState(false);
+  const [savingVillage, setSavingVillage] = useState<string | null>(null);
+
   useEffect(() => {
     getCourierVehicle()
       .then(setVehicle)
       .catch(() => setVehicle('CAR'));
+    Promise.all([getVillages(), getCourierVillageId()])
+      .then(([list, id]) => {
+        setVillages(list);
+        setVillageId(id);
+      })
+      .catch(() => {})
+      .finally(() => setVillageLoaded(true));
   }, []);
+
+  const handleSelectVillage = async (id: string) => {
+    if (savingVillage) return;
+    try {
+      setSavingVillage(id);
+      setVillageId(await setCourierVillageId(id));
+      setVillagePickerOpen(false);
+    } catch {
+      Alert.alert('Ошибка', 'Не удалось сменить село');
+    } finally {
+      setSavingVillage(null);
+    }
+  };
+
+  const villageName = villages.find(v => v.id === villageId)?.name ?? null;
 
   const handleSelectVehicle = async (type: CourierVehicleType) => {
     if (type === vehicle || savingVehicle) return;
@@ -74,11 +109,74 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       <View style={styles.card}>
         <Text style={styles.label}>Аккаунт курьера</Text>
         {user?.email ? <Text style={styles.email}>{user.email}</Text> : null}
       </View>
+
+      <View style={styles.card}>
+        <Text style={styles.label}>Моё село</Text>
+        <Text style={styles.vehicleNote}>
+          Заказы ресторанов вашего села приходят вам первыми. Без села — только заказы, открытые всем.
+        </Text>
+        {!villageLoaded ? (
+          <ActivityIndicator color="#2c3e50" style={styles.vehicleLoader} />
+        ) : (
+          <TouchableOpacity
+            style={[styles.vehicleOption, villageId ? styles.vehicleOptionSelected : null]}
+            onPress={() => setVillagePickerOpen(true)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.vehicleTextBlock}>
+              <Text style={[styles.vehicleTitle, villageId ? styles.vehicleTitleSelected : null]}>
+                {villageName ?? 'Выберите село'}
+              </Text>
+            </View>
+            <Text style={styles.vehicleHint}>Изменить</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <Modal
+        visible={villagePickerOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setVillagePickerOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <Text style={styles.modalTitle}>Моё село</Text>
+            <ScrollView style={styles.modalList}>
+              {villages.map(v => {
+                const selected = v.id === villageId;
+                return (
+                  <TouchableOpacity
+                    key={v.id}
+                    style={[styles.vehicleOption, selected && styles.vehicleOptionSelected]}
+                    onPress={() => handleSelectVillage(v.id)}
+                    disabled={savingVillage !== null}
+                  >
+                    <View style={styles.vehicleTextBlock}>
+                      <Text style={[styles.vehicleTitle, selected && styles.vehicleTitleSelected]}>
+                        {v.isCity ? `г. ${v.name}` : v.name}
+                      </Text>
+                    </View>
+                    {savingVillage === v.id && <ActivityIndicator size="small" color="#2563eb" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <TouchableOpacity
+              style={styles.modalClose}
+              onPress={() => setVillagePickerOpen(false)}
+              disabled={savingVillage !== null}
+            >
+              <Text style={styles.modalCloseText}>Закрыть</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <View style={styles.card}>
         <Text style={styles.label}>Мой транспорт</Text>
@@ -126,12 +224,25 @@ export default function ProfileScreen() {
           : <Text style={styles.deleteBtnText}>Удалить аккаунт</Text>
         }
       </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: '#f5f5f5' },
+  scroll: { flex: 1, backgroundColor: '#f5f5f5' },
+  container: { flexGrow: 1, padding: 16 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
+  modalSheet: {
+    backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20,
+    padding: 16, paddingBottom: 32, maxHeight: '85%',
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#1e293b', marginBottom: 12 },
+  modalList: { flexGrow: 0 },
+  modalClose: {
+    marginTop: 8, paddingVertical: 14, alignItems: 'center',
+    borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0',
+  },
+  modalCloseText: { color: '#64748b', fontWeight: '600', fontSize: 15 },
   card: {
     backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 16,
   },
