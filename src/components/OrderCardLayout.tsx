@@ -36,6 +36,7 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
   const hasPickupCoords = order.deliveryLat != null && order.deliveryLng != null;
   const hasDestCoords = order.destinationLat != null && order.destinationLng != null;
   const restaurants = (order.restaurants ?? []).filter((r) => r.name);
+  const isShop = restaurants.length > 0 && restaurants.every((r) => r.section === 'BEAUTY');
   const [expandedRestaurantId, setExpandedRestaurantId] = useState<string | null>(null);
   const [itemsExpanded, setItemsExpanded] = useState(false);
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -67,7 +68,7 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
 
       {!isTaxi && restaurants.length > 0 && (
         <View style={styles.restaurantBlock}>
-          <Text style={styles.restaurantLabel}>Забрать в ресторане</Text>
+          <Text style={styles.restaurantLabel}>{isShop ? 'Забрать в магазине' : 'Забрать в ресторане'}</Text>
           {restaurants.map((restaurant) => {
             const expanded = expandedRestaurantId === restaurant.id;
             const address = restaurant.address?.trim();
@@ -83,7 +84,7 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
                     accessibilityLabel={`Ресторан ${restaurant.name}, показать контакты`}
                   >
                     <Text style={styles.restaurantName}>
-                      🍽️ {restaurant.name} {expanded ? '▲' : '▼'}
+                      {restaurant.section === 'BEAUTY' ? '🛍️' : '🍽️'} {restaurant.name} {expanded ? '▲' : '▼'}
                     </Text>
                   </TouchableOpacity>
                   {hasCoords && (
@@ -215,7 +216,9 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
         )}
         {!isTaxi && (
           <View style={styles.paymentRow}>
-            <Text style={styles.paymentTitle}>🍽️ Ресторану за еду</Text>
+            <Text style={styles.paymentTitle}>
+              {isShop ? '🛍️ Магазину за товары' : '🍽️ Ресторану за еду'}
+            </Text>
             <Text style={styles.paymentValue}>{amounts.foodTotal} ₽</Text>
           </View>
         )}

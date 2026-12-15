@@ -46,6 +46,7 @@ export interface OrderRestaurant {
   address?: string | null;
   lat?: number | null;
   lng?: number | null;
+  section?: 'FOOD' | 'BEAUTY';
 }
 
 export interface Order {
