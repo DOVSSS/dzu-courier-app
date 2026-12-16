@@ -212,7 +212,10 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
           <Text style={styles.paymentTotalValue}>{formatOrderTotal(order)}</Text>
         </View>
         {negotiable && (
-          <Text style={styles.negotiableNote}>Позвоните клиенту и договоритесь о цене</Text>
+          <Text style={styles.negotiableNote}>
+            Позвоните клиенту и договоритесь о цене
+            {amounts.serviceFee > 0 ? `. Сервисный сбор ${amounts.serviceFee} ₽ — заложите в цену` : ''}
+          </Text>
         )}
         {!isTaxi && (
           <View style={styles.paymentRow}>
@@ -230,7 +233,7 @@ export function OrderCardLayout({ order, showMap = false, footer, headerRight }:
             <Text style={[styles.paymentValue, styles.paymentCourier]}>{amounts.deliveryFee} ₽</Text>
           </View>
         )}
-        {!isTaxi && (
+        {(!isTaxi || amounts.serviceFee > 0) && (
           <View style={styles.paymentRow}>
             <Text style={styles.paymentTitle}>🏢 Сервисный сбор (сдать нам)</Text>
             <Text style={[styles.paymentValue, styles.paymentService]}>{amounts.serviceFee} ₽</Text>

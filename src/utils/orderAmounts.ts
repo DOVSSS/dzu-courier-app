@@ -30,7 +30,9 @@ export function getOrderAmounts(order: Order): OrderAmounts {
   const total = order.total ?? 0;
 
   if (order.type === 'TAXI' || order.type === 'COURIER') {
-    return { total, foodTotal: 0, deliveryFee: total, serviceFee: 0 };
+    const serviceFee = typeof order.serviceFee === 'number' ? Math.max(0, order.serviceFee) : 0;
+    const deliveryFee = typeof order.deliveryFee === 'number' ? order.deliveryFee : total - serviceFee;
+    return { total, foodTotal: 0, deliveryFee, serviceFee };
   }
 
   const foodTotal = (order.items ?? []).reduce(
